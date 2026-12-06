@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Defibrillatori a Terni</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light;--tx:#111;--mu:#555;--bd:#d9d9d9;--ac:#b71c1c}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:1.5rem;margin:8px 0 4px;color:#000}
+h2{font-size:1.15rem;margin:28px 0 4px;color:#000}
+h3{margin:0 0 4px;font-size:1.05rem;color:#000}
+.sos{border:1px solid var(--bd);border-left:5px solid var(--ac);border-radius:8px;padding:12px 14px;margin:14px 0 16px;background:#fafafa}
+input,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-radius:8px;background:#fff;color:var(--tx);font:inherit;margin:0 0 10px}
+textarea{min-height:70px;resize:vertical}
+.card{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:10px}
+.mu{color:var(--mu);font-size:.92rem;margin:2px 0}
+.btn{display:inline-block;margin-top:10px;padding:11px 16px;border-radius:8px;background:var(--ac);color:#fff;text-decoration:none;border:0;font:inherit;font-weight:600;cursor:pointer}
+.card img,#pv{width:100%;max-height:220px;object-fit:cover;border-radius:8px;margin-top:8px;display:block}
+#pv{display:none;margin:0 0 10px}
+#map svg{width:100%;height:auto;border:1px solid var(--bd);border-radius:10px;background:#f6f6f6;display:block}
+#map circle{cursor:pointer}
+details{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:14px;margin-top:18px}
+summary{font-weight:600;cursor:pointer;color:#000}
+label{display:block;font-size:.9rem;color:var(--mu);margin:10px 0 4px}
+#st{margin:10px 0 0;font-size:.92rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Defibrillatori a Terni</h1>
+<p class="mu">I defibrillatori pubblici (DAE) della città, con indicazioni per raggiungerli.</p>
+<div class="sos"><b>In caso di emergenza chiama subito il 112.</b> L’operatore ti guida e può indicarti il defibrillatore più vicino.</div>
+<input id="q" type="search" placeholder="Cerca per via, luogo o nome…" aria-label="Cerca">
+<button class="btn" id="near" type="button" style="margin:0 0 6px;width:100%">Trova il più vicino a me</button>
+<p class="mu" id="gs" role="status"></p>
+<h2>Mappa</h2>
+<p class="mu">Schema delle posizioni: tocca un punto per vedere i dettagli e avviare la navigazione.</p>
+<div id="map"></div>
+<h2>Elenco</h2>
+<p class="mu" id="n"></p>
+<div id="list"></div>
+<details>
+<summary>Segnala un defibrillatore</summary>
+<p class="mu">Ne conosci uno che non è in elenco? Compila i campi: la segnalazione verrà controllata prima di essere pubblicata.</p>
+<label for="r1">Nome del luogo</label><input id="r1" placeholder="Es. Farmacia, palestra, scuola">
+<label for="r2">Indirizzo</label><input id="r2" placeholder="Via e numero civico">
+<label for="r3">Dove si trova esattamente</label><input id="r3" placeholder="Es. all’ingresso, a sinistra">
+<label for="r4">Note (orari, accesso)</label><textarea id="r4"></textarea>
+<label for="r5">Foto del defibrillatore (consigliata)</label>
+<input id="r5" type="file" accept="image/*" capture="environment">
+<img id="pv" alt="Anteprima della foto">
+<p class="mu">Fotografa il defibrillatore e l’ambiente intorno, senza persone riconoscibili.</p>
+<button class="btn" id="send" type="button">Invia segnalazione</button>
+<p id="st" role="status"></p>
+</details>
+<h2>Corsi BLSD in città</h2>
+<p class="mu">Impara le manovre salvavita e l’uso del defibrillatore.</p>
+<div id="ev"></div>
+<p class="mu" style="margin-top:18px">Le informazioni possono cambiare: in caso di dubbio chiama sempre il 112.</p>
+</main>
+<script>
+const CITY = "Terni";
+const CONTACT = ""; // email per ricevere le segnalazioni (vuoto = si condividono dal telefono)
+const MAPPA_URL = "https://www.google.com/maps/d/viewer?mid=1Cx2HKxcSkup53tnVOxI7sGIBTTg91Sg"; // link a una mappa Google My Maps con tutti i defibrillatori (opzionale)
+const DAE = [
+  { nome:"Farmacia Falchi", indirizzo:"Esterno della farmacia Falchi", lat:42.5608617, lon:12.6463194, dove:"All’esterno della farmacia", orari:"", note:"" },
+  { nome:"Farmacia comunale 1", indirizzo:"Esterno della farmacia comunale 1", lat:42.5647684, lon:12.6484367, dove:"All’esterno della farmacia", orari:"", note:"" },
+  { nome:"Biblioteca", indirizzo:"Ingresso posteriore della biblioteca", lat:42.561734, lon:12.6478486, dove:"All’ingresso posteriore", orari:"", note:"" }
+  // { nome:"", indirizzo:"", lat:42.0, lon:12.0, foto:"/_blob/<id>", dove:"", orari:"", note:"" }
+];
+const EVENTI = [
+  // { titolo:"", data:"2026-12-31", ora:"", luogo:"", ente:"", info:"https://..." }
+];
+const $ = s => document.querySelector(s);
+let POS = null, SEL = null;
+function el(tag, cls, text){ const e = document.createElement(tag); if(cls) e.className = cls; if(text) e.textContent = text; return e; }
+function dist(la1, lo1, la2, lo2){
+  const r = x => x * Math.PI / 180, R = 6371;
+  const dl = r(la2 - la1), dn = r(lo2 - lo1);
+  const h = Math.sin(dl/2)**2 + Math.cos(r(la1)) * Math.cos(r(la2)) * Math.sin(dn/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function fmt(km){ return km < 1 ? Math.round(km*100)*10 + " m" : km.toFixed(1).replace(".",",") + " km"; }
+function hasXY(d){ return typeof d.lat === "number" && typeof d.lon === "number"; }
+function navUrl(d){
+  return "https://www.google.com/maps/dir/?api=1&destination=" + (hasXY(d) ? d.lat + "," + d.lon : encodeURIComponent(d.indirizzo + ", " + CITY));
+}
+function navBtn(d){
+  const a = el("a","btn","Avvia navigazione");
+  a.href = navUrl(d); a.target = "_blank"; a.rel = "noopener";
+  return a;
+}
+function addFoto(c, d){
+  if(!(d.foto && /^\/_blob\/[0-9a-f]{32}$/.test(d.foto))) return;
+  const b = el("button","btn","Vedi foto del punto"); b.type = "button"; b.style.marginLeft = "8px";
+  let im = null;
+  b.addEventListener("click", () => {
+    if(!im){ im = el("img"); im.alt = "Foto del punto in cui si trova il defibrillatore: " + d.nome; im.src = d.foto; c.appendChild(im); b.textContent = "Nascondi foto"; }
+    else if(im.style.display === "none"){ im.style.display = "block"; b.textContent = "Nascondi foto"; }
+    else { im.style.display = "none"; b.textContent = "Vedi foto del punto"; }
+  });
+  c.appendChild(b);
+}
+function render(){
+  const q = $("#q").value.trim().toLowerCase();
+  const list = $("#list"); list.textContent = "";
+  const rows = DAE.filter(d => [d.nome, d.indirizzo, d.dove, d.note].join(" ").toLowerCase().includes(q));
+  rows.forEach(d => { d.km = (POS && hasXY(d)) ? dist(POS.lat, POS.lon, d.lat, d.lon) : null; });
+  if(POS) rows.sort((a,b) => (a.km ?? 1e9) - (b.km ?? 1e9));
+  $("#n").textContent = DAE.length ? rows.length + " su " + DAE.length + " defibrillatori" : "";
+  if(!rows.length){
+    list.appendChild(el("div","card", DAE.length ? "Nessun risultato." : "Nessun defibrillatore censito per ora. Torna presto, oppure segnalane uno qui sotto."));
+    return;
+  }
+  rows.forEach(d => {
+    const c = el("div","card");
+    c.appendChild(el("h3","",d.nome));
+    c.appendChild(el("p","mu",d.indirizzo));
+    if(d.km !== null && d.km !== undefined) c.appendChild(el("p","mu","A circa " + fmt(d.km) + " da te (in linea d’aria)"));
+    if(d.dove) c.appendChild(el("p","mu","Dove: " + d.dove));
+    if(d.orari) c.appendChild(el("p","mu","Accesso: " + d.orari));
+    if(d.note) c.appendChild(el("p","mu",d.note));
+    c.appendChild(navBtn(d));
+    addFoto(c, d);
+    list.appendChild(c);
+  });
+}
+function renderMap(){
+  const box = $("#map"); box.textContent = "";
+  const pts = DAE.filter(hasXY);
+  if(!pts.length){ box.appendChild(el("div","card","Lo schema apparirà quando saranno inseriti i defibrillatori con le coordinate.")); return; }
+  const all = pts.map(d => ({ lat:d.lat, lon:d.lon })); if(POS) all.push(POS);
+  const lat0 = all.reduce((s,p) => s + p.lat, 0) / all.length, k = Math.cos(lat0 * Math.PI / 180);
+  const xs = all.map(p => p.lon * k), ys = all.map(p => -p.lat);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const W = 320, H = 240, P = 30;
+  const sc = Math.min((W - 2*P) / ((maxX - minX) || 1e-9), (H - 2*P) / ((maxY - minY) || 1e-9));
+  const cx = (W - (maxX - minX) * sc) / 2, cy = (H - (maxY - minY) * sc) / 2;
+  const X = p => cx + (p.lon * k - minX) * sc, Y = p => cy + (-p.lat - minY) * sc;
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Schema delle posizioni dei defibrillatori");
+  pts.forEach(d => {
+    const c = document.createElementNS(NS, "circle");
+    const on = SEL === d;
+    c.setAttribute("cx", X(d)); c.setAttribute("cy", Y(d)); c.setAttribute("r", on ? 12 : 9);
+    c.setAttribute("fill", "#b71c1c"); c.setAttribute("stroke", on ? "#000" : "#fff"); c.setAttribute("stroke-width", on ? 3 : 2);
+    c.setAttribute("tabindex", "0"); c.setAttribute("role", "button"); c.setAttribute("aria-label", d.nome);
+    const pick = () => { SEL = d; renderMap(); };
+    c.addEventListener("click", pick);
+    c.addEventListener("keydown", e => { if(e.key === "Enter" || e.key === " ") pick(); });
+    svg.appendChild(c);
+  });
+  if(POS){
+    const c = document.createElementNS(NS, "circle");
+    c.setAttribute("cx", X(POS)); c.setAttribute("cy", Y(POS)); c.setAttribute("r", 7);
+    c.setAttribute("fill", "#000"); c.setAttribute("stroke", "#fff"); c.setAttribute("stroke-width", 2);
+    const t = document.createElementNS(NS, "title"); t.textContent = "La tua posizione"; c.appendChild(t);
+    svg.appendChild(c);
+  }
+  box.appendChild(svg);
+  if(SEL){
+    const c = el("div","card"); c.style.marginTop = "10px";
+    c.appendChild(el("h3","",SEL.nome));
+    c.appendChild(el("p","mu",SEL.indirizzo));
+    if(POS && hasXY(SEL)) c.appendChild(el("p","mu","A circa " + fmt(dist(POS.lat, POS.lon, SEL.lat, SEL.lon)) + " da te (in linea d’aria)"));
+    c.appendChild(navBtn(SEL));
+    addFoto(c, SEL);
+    box.appendChild(c);
+  } else {
+    box.appendChild(el("p","mu","Il punto nero sei tu (se hai consentito l’accesso alla posizione)."));
+  }
+  if(/^https:\/\//.test(MAPPA_URL)){
+    const a = el("a","btn","Apri la mappa completa su Google Maps");
+    a.href = MAPPA_URL; a.target = "_blank"; a.rel = "noopener";
+    box.appendChild(a);
+  }
+}
+function renderEventi(){
+  const box = $("#ev"); box.textContent = "";
+  const oggi = new Date().toISOString().slice(0,10);
+  const rows = EVENTI.filter(e => e.data >= oggi).sort((a,b) => a.data.localeCompare(b.data));
+  if(!rows.length){ box.appendChild(el("div","card","Nessun corso in programma al momento.")); return; }
+  rows.forEach(e => {
+    const c = el("div","card");
+    c.appendChild(el("h3","",e.titolo));
+    const d = new Date(e.data + "T12:00:00").toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+    c.appendChild(el("p","mu",d + (e.ora ? ", ore " + e.ora : "")));
+    if(e.luogo) c.appendChild(el("p","mu","Dove: " + e.luogo));
+    if(e.ente) c.appendChild(el("p","mu","Organizzato da: " + e.ente));
+    if(e.info && /^https:\/\//.test(e.info)){
+      const a = el("a","btn","Maggiori informazioni");
+      a.href = e.info; a.target = "_blank"; a.rel = "noopener";
+      c.appendChild(a);
+    }
+    box.appendChild(c);
+  });
+}
+$("#near").addEventListener("click", () => {
+  const gs = $("#gs");
+  if(!navigator.geolocation){ gs.textContent = "Posizione non disponibile su questo dispositivo."; return; }
+  gs.textContent = "Cerco la tua posizione…";
+  navigator.geolocation.getCurrentPosition(
+    p => { POS = { lat: p.coords.latitude, lon: p.coords.longitude }; gs.textContent = "Elenco ordinato per distanza da te."; render(); renderMap(); },
+    () => { gs.textContent = "Non riesco a leggere la posizione: controlla i permessi del browser o cerca per via."; },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+});
+$("#q").addEventListener("input", render);
+$("#r5").addEventListener("change", () => {
+  const f = $("#r5").files[0], pv = $("#pv");
+  if(f){ pv.src = URL.createObjectURL(f); pv.style.display = "block"; } else { pv.style.display = "none"; }
+});
+$("#send").addEventListener("click", async () => {
+  const v = id => $(id).value.trim();
+  if(!v("#r1") || !v("#r2")){ $("#st").textContent = "Inserisci almeno nome e indirizzo."; return; }
+  const txt = "Segnalazione defibrillatore (" + CITY + ")\nLuogo: " + v("#r1") + "\nIndirizzo: " + v("#r2") + "\nPosizione: " + v("#r3") + "\nNote: " + v("#r4");
+  try{
+    const f = $("#r5").files[0];
+    if(f && navigator.canShare && navigator.canShare({ files: [f] })){ await navigator.share({ text: txt, files: [f] }); $("#st").textContent = "Grazie per la segnalazione!"; }
+    else if(CONTACT){ window.open("mailto:" + CONTACT + "?subject=" + encodeURIComponent("Segnalazione defibrillatore") + "&body=" + encodeURIComponent(txt), "_blank"); $("#st").textContent = "Si apre la tua app di posta: premi Invia." + (f ? " Allega anche la foto." : ""); }
+    else if(navigator.share){ await navigator.share({ text: txt }); $("#st").textContent = "Grazie per la segnalazione!"; }
+    else { await navigator.clipboard.writeText(txt); $("#st").textContent = "Testo copiato: incollalo in un messaggio" + (f ? " e allega la foto." : "."); }
+  }catch(e){ $("#st").textContent = "Invio non riuscito. Riprova."; }
+});
+render();
+renderMap();
+renderEventi();
+$("#near").click();
+</script>
+</body>
+</html>
