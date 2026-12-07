@@ -210,7 +210,7 @@ function initEmbed(){
     else if(fr.style.display === "none"){ fr.style.display = "block"; b.textContent = "Nascondi la mappa"; }
     else { fr.style.display = "none"; b.textContent = "Mostra la mappa con le strade"; }
   });
-  const a = el("a","btn","Apri su Google Maps"); a.href = MAPPA_URL; a.target = "_blank"; a.rel = "noopener"; a.style.marginLeft = "8px";
+  const a = el("a","btn","Apri la mappa a tutto schermo"); a.href = emb; a.target = "_blank"; a.rel = "noopener"; a.style.marginLeft = "8px";
   box.appendChild(b); box.appendChild(a);
 }
 $("#near").addEventListener("click", () => {
