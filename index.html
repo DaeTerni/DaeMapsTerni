@@ -23,6 +23,7 @@ textarea{min-height:70px;resize:vertical}
 #pv{display:none;margin:0 0 10px}
 #map svg{width:100%;height:auto;border:1px solid var(--bd);border-radius:10px;background:#f6f6f6;display:block}
 #map circle{cursor:pointer}
+#emb iframe{width:100%;height:420px;border:1px solid var(--bd);border-radius:10px;margin-top:10px;display:block}
 details{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:14px;margin-top:18px}
 summary{font-weight:600;cursor:pointer;color:#000}
 label{display:block;font-size:.9rem;color:var(--mu);margin:10px 0 4px}
@@ -40,6 +41,7 @@ label{display:block;font-size:.9rem;color:var(--mu);margin:10px 0 4px}
 <h2>Mappa</h2>
 <p class="mu">Schema delle posizioni: tocca un punto per vedere i dettagli e avviare la navigazione.</p>
 <div id="map"></div>
+<div id="emb"></div>
 <h2>Elenco</h2>
 <p class="mu" id="n"></p>
 <div id="list"></div>
@@ -176,11 +178,6 @@ function renderMap(){
   } else {
     box.appendChild(el("p","mu","Il punto nero sei tu (se hai consentito l’accesso alla posizione)."));
   }
-  if(/^https:\/\//.test(MAPPA_URL)){
-    const a = el("a","btn","Apri la mappa completa su Google Maps");
-    a.href = MAPPA_URL; a.target = "_blank"; a.rel = "noopener";
-    box.appendChild(a);
-  }
 }
 function renderEventi(){
   const box = $("#ev"); box.textContent = "";
@@ -201,6 +198,20 @@ function renderEventi(){
     }
     box.appendChild(c);
   });
+}
+function initEmbed(){
+  const box = $("#emb");
+  if(!/^https:\/\//.test(MAPPA_URL)) return;
+  const emb = MAPPA_URL.replace("/viewer?", "/embed?");
+  let fr = null;
+  const b = el("button","btn","Mostra la mappa con le strade"); b.type = "button";
+  b.addEventListener("click", () => {
+    if(!fr){ fr = el("iframe"); fr.src = emb; fr.title = "Mappa dei defibrillatori a Terni"; fr.loading = "lazy"; box.appendChild(fr); b.textContent = "Nascondi la mappa"; }
+    else if(fr.style.display === "none"){ fr.style.display = "block"; b.textContent = "Nascondi la mappa"; }
+    else { fr.style.display = "none"; b.textContent = "Mostra la mappa con le strade"; }
+  });
+  const a = el("a","btn","Apri su Google Maps"); a.href = MAPPA_URL; a.target = "_blank"; a.rel = "noopener"; a.style.marginLeft = "8px";
+  box.appendChild(b); box.appendChild(a);
 }
 $("#near").addEventListener("click", () => {
   const gs = $("#gs");
@@ -232,6 +243,7 @@ $("#send").addEventListener("click", async () => {
 render();
 renderMap();
 renderEventi();
+initEmbed();
 $("#near").click();
 </script>
 </body>
