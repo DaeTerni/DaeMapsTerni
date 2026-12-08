@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Defibrillatori a Terni</title>
+<meta name="description" content="Mappa dei defibrillatori (DAE) pubblici di Terni: dove si trovano, come raggiungerli e corsi BLSD in città.">
+<meta name="theme-color" content="#b71c1c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light;--tx:#111;--mu:#555;--bd:#d9d9d9;--ac:#b71c1c}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
@@ -204,14 +209,17 @@ function initEmbed(){
   if(!/^https:\/\//.test(MAPPA_URL)) return;
   const emb = MAPPA_URL.replace("/viewer?", "/embed?");
   let fr = null;
+  const msg = el("p","mu");
   const b = el("button","btn","Mostra la mappa con le strade"); b.type = "button";
   b.addEventListener("click", () => {
+    if(!navigator.onLine && !fr){ msg.textContent = "Sei senza connessione: la mappa con le strade ha bisogno di internet. Lo schema qui sopra funziona anche offline."; return; }
+    msg.textContent = "";
     if(!fr){ fr = el("iframe"); fr.src = emb; fr.title = "Mappa dei defibrillatori a Terni"; fr.loading = "lazy"; box.appendChild(fr); b.textContent = "Nascondi la mappa"; }
     else if(fr.style.display === "none"){ fr.style.display = "block"; b.textContent = "Nascondi la mappa"; }
     else { fr.style.display = "none"; b.textContent = "Mostra la mappa con le strade"; }
   });
   const a = el("a","btn","Apri la mappa a tutto schermo"); a.href = emb; a.target = "_blank"; a.rel = "noopener"; a.style.marginLeft = "8px";
-  box.appendChild(b); box.appendChild(a);
+  box.appendChild(b); box.appendChild(a); box.appendChild(msg);
 }
 $("#near").addEventListener("click", () => {
   const gs = $("#gs");
@@ -244,6 +252,7 @@ render();
 renderMap();
 renderEventi();
 initEmbed();
+if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(() => {}); }
 $("#near").click();
 </script>
 </body>
