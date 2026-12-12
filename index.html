@@ -51,8 +51,6 @@ label{display:block;font-size:.9rem;color:var(--mu);margin:10px 0 4px}
 <p class="mu">I defibrillatori pubblici (DAE) della città, con indicazioni per raggiungerli.</p>
 <div class="sos"><b>In caso di emergenza chiama subito il 112.</b> L’operatore ti guida e può indicarti il defibrillatore più vicino.</div>
 <input id="q" type="search" placeholder="Cerca per via, luogo o nome…" aria-label="Cerca">
-<button class="btn" id="near" type="button" style="margin:0 0 6px;width:100%">Trova il più vicino a me</button>
-<p class="mu" id="gs" role="status"></p>
 <h2>Mappa</h2>
 <p class="mu">Schema delle posizioni: tocca un punto per vedere i dettagli e avviare la navigazione.</p>
 <div id="map"></div>
@@ -60,6 +58,10 @@ label{display:block;font-size:.9rem;color:var(--mu);margin:10px 0 4px}
 <h2>Elenco</h2>
 <p class="mu" id="n"></p>
 <div id="list"></div>
+<div id="inst" style="display:none">
+<button class="btn" id="instbtn" type="button" style="width:100%">Installa app</button>
+<p class="mu" id="instmsg" role="status"></p>
+</div>
 <details>
 <summary>Segnala un defibrillatore</summary>
 <p class="mu">Ne conosci uno che non è in elenco? Compila i campi: la segnalazione verrà controllata prima di essere pubblicata.</p>
@@ -235,16 +237,30 @@ function initEmbed(){
   const a = el("a","btn","Apri la mappa a tutto schermo"); a.href = emb; a.target = "_blank"; a.rel = "noopener"; a.style.marginLeft = "8px";
   box.appendChild(b); box.appendChild(a); box.appendChild(msg);
 }
-$("#near").addEventListener("click", () => {
-  const gs = $("#gs");
-  if(!navigator.geolocation){ gs.textContent = "Posizione non disponibile su questo dispositivo."; return; }
-  gs.textContent = "Cerco la tua posizione…";
+function localizza(){
+  if(!navigator.geolocation) return;
   navigator.geolocation.getCurrentPosition(
-    p => { POS = { lat: p.coords.latitude, lon: p.coords.longitude }; gs.textContent = "Elenco ordinato per distanza da te."; render(); renderMap(); },
-    () => { gs.textContent = "Non riesco a leggere la posizione: controlla i permessi del browser o cerca per via."; },
+    p => { POS = { lat: p.coords.latitude, lon: p.coords.longitude }; render(); renderMap(); },
+    () => {},
     { enableHighAccuracy: true, timeout: 10000 }
   );
-});
+}
+let INST = null;
+function gia(){ return window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; }
+function initInstalla(){
+  if(gia()) return;
+  const box = $("#inst"), btn = $("#instbtn"), msg = $("#instmsg");
+  box.style.display = "block";
+  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); INST = e; });
+  window.addEventListener("appinstalled", () => { box.style.display = "none"; });
+  btn.addEventListener("click", async () => {
+    if(INST){ INST.prompt(); try{ await INST.userChoice; }catch(e){} INST = null; return; }
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    msg.textContent = ios
+      ? "Su iPhone: tocca il pulsante Condividi del browser, poi “Aggiungi alla schermata Home”."
+      : "Apri il menu del browser (i tre puntini) e scegli “Installa app” oppure “Aggiungi a schermata Home”.";
+  });
+}
 $("#q").addEventListener("input", render);
 $("#r5").addEventListener("change", () => {
   const f = $("#r5").files[0], pv = $("#pv");
@@ -267,7 +283,8 @@ renderMap();
 renderEventi();
 initEmbed();
 if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(() => {}); }
-$("#near").click();
+localizza();
+initInstalla();
 </script>
 </body>
 </html>
