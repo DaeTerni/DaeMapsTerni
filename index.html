@@ -42,7 +42,7 @@ textarea{min-height:70px;resize:vertical}
 details{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:14px;margin-top:18px}
 summary{font-weight:600;cursor:pointer;color:#000}
 label{display:block;font-size:.9rem;color:var(--mu);margin:10px 0 4px}
-#st{margin:10px 0 0;font-size:.92rem}
+#st,#cst{margin:10px 0 0;font-size:.92rem}
 </style>
 </head>
 <body>
@@ -79,6 +79,20 @@ label{display:block;font-size:.9rem;color:var(--mu);margin:10px 0 4px}
 <h2>Corsi BLSD in città</h2>
 <p class="mu">Impara le manovre salvavita e l’uso del defibrillatore.</p>
 <div id="ev"></div>
+<details>
+<summary>Segnala un corso BLSD</summary>
+<p class="mu">Conosci un corso BLSD a Terni? Compila i campi: la segnalazione verrà controllata prima di essere pubblicata.</p>
+<label for="c1">Nome del corso</label><input id="c1" placeholder="Es. Corso BLSD per laici">
+<label for="c2">Data</label><input id="c2" type="date">
+<label for="c3">Ora</label><input id="c3" type="time">
+<label for="c4">Luogo</label><input id="c4" placeholder="Nome della sede, via e città">
+<label for="c5">Chi organizza l’evento</label><input id="c5" placeholder="Associazione, ente, scuola…">
+<label for="c6">Link per informazioni o iscrizioni</label><input id="c6" type="url" placeholder="https://...">
+<label for="c7">Locandina (foto o PDF, facoltativa)</label>
+<input id="c7" type="file" accept="image/*,application/pdf">
+<button class="btn" id="csend" type="button">Invia segnalazione</button>
+<p id="cst" role="status"></p>
+</details>
 <h2>Dove trovare un defibrillatore a Terni</h2>
 <p>Questa pagina raccoglie i defibrillatori semiautomatici esterni (DAE) pubblici della città di Terni, con la posizione sulla mappa, le indicazioni per raggiungerli e i corsi BLSD in programma.</p>
 <p>Un DAE è un apparecchio salvavita che guida chi lo usa con istruzioni vocali durante un arresto cardiaco. In caso di emergenza chiama subito il 112: l’operatore può assisterti e indicarti dove si trova il defibrillatore più vicino.</p>
@@ -87,7 +101,7 @@ label{display:block;font-size:.9rem;color:var(--mu);margin:10px 0 4px}
 </main>
 <script>
 const CITY = "Terni";
-const CONTACT = ""; // email per ricevere le segnalazioni (vuoto = si condividono dal telefono)
+const CONTACT = "daemaps.terni" + "@gmail.com"; // email a cui arrivano le segnalazioni
 const MAPPA_URL = "https://www.google.com/maps/d/viewer?mid=1Cx2HKxcSkup53tnVOxI7sGIBTTg91Sg"; // link a una mappa Google My Maps con tutti i defibrillatori (opzionale)
 const DAE = [
   { nome:"Farmacia Falchi", indirizzo:"Esterno della farmacia Falchi", lat:42.5608617, lon:12.6463194, dove:"All’esterno della farmacia", orari:"", note:"" },
@@ -266,13 +280,28 @@ $("#r5").addEventListener("change", () => {
   const f = $("#r5").files[0], pv = $("#pv");
   if(f){ pv.src = URL.createObjectURL(f); pv.style.display = "block"; } else { pv.style.display = "none"; }
 });
+$("#c2").min = new Date().toISOString().slice(0,10);
+$("#csend").addEventListener("click", async () => {
+  const v = id => $(id).value.trim();
+  const st = $("#cst");
+  if(!v("#c1") || !v("#c2") || !v("#c4")){ st.textContent = "Inserisci almeno nome del corso, data e luogo."; return; }
+  const data = new Date(v("#c2") + "T12:00:00").toLocaleDateString("it-IT",{day:"numeric",month:"long",year:"numeric"});
+  const txt = "Segnalazione corso BLSD (" + CITY + ")\nCorso: " + v("#c1") + "\nData: " + data + (v("#c3") ? ", ore " + v("#c3") : "") + "\nLuogo: " + v("#c4") + "\nOrganizzato da: " + v("#c5") + "\nInfo: " + v("#c6");
+  try{
+    const f = $("#c7").files[0];
+    if(!CONTACT && f && navigator.canShare && navigator.canShare({ files: [f] })){ await navigator.share({ text: txt, files: [f] }); st.textContent = "Grazie per la segnalazione!"; }
+    else if(CONTACT){ window.open("mailto:" + CONTACT + "?subject=" + encodeURIComponent("Segnalazione corso BLSD") + "&body=" + encodeURIComponent(txt), "_blank"); st.textContent = "Si apre la tua app di posta: premi Invia." + (f ? " Allega anche la locandina." : ""); }
+    else if(navigator.share){ await navigator.share({ text: txt }); st.textContent = "Grazie per la segnalazione!"; }
+    else { await navigator.clipboard.writeText(txt); st.textContent = "Testo copiato: incollalo in un messaggio" + (f ? " e allega la locandina." : "."); }
+  }catch(e){ st.textContent = "Invio non riuscito. Riprova."; }
+});
 $("#send").addEventListener("click", async () => {
   const v = id => $(id).value.trim();
   if(!v("#r1") || !v("#r2")){ $("#st").textContent = "Inserisci almeno nome e indirizzo."; return; }
   const txt = "Segnalazione defibrillatore (" + CITY + ")\nLuogo: " + v("#r1") + "\nIndirizzo: " + v("#r2") + "\nPosizione: " + v("#r3") + "\nNote: " + v("#r4");
   try{
     const f = $("#r5").files[0];
-    if(f && navigator.canShare && navigator.canShare({ files: [f] })){ await navigator.share({ text: txt, files: [f] }); $("#st").textContent = "Grazie per la segnalazione!"; }
+    if(!CONTACT && f && navigator.canShare && navigator.canShare({ files: [f] })){ await navigator.share({ text: txt, files: [f] }); $("#st").textContent = "Grazie per la segnalazione!"; }
     else if(CONTACT){ window.open("mailto:" + CONTACT + "?subject=" + encodeURIComponent("Segnalazione defibrillatore") + "&body=" + encodeURIComponent(txt), "_blank"); $("#st").textContent = "Si apre la tua app di posta: premi Invia." + (f ? " Allega anche la foto." : ""); }
     else if(navigator.share){ await navigator.share({ text: txt }); $("#st").textContent = "Grazie per la segnalazione!"; }
     else { await navigator.clipboard.writeText(txt); $("#st").textContent = "Testo copiato: incollalo in un messaggio" + (f ? " e allega la foto." : "."); }
